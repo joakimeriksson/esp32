@@ -73,7 +73,7 @@ static i2s_chan_handle_t tx;
 static const hb_module_t *mod;
 static atomic_int gain;                         /* Q12 */
 static atomic_uint quiet_blocks;
-static atomic_int load_mean, load_worst;
+static atomic_int load_mean, load_worst, level;
 
 void audio_set_volume(int v)
 {
@@ -82,6 +82,7 @@ void audio_set_volume(int v)
     atomic_store(&gain, G[v < 0 ? 0 : v > VOLUME_MAX ? VOLUME_MAX : v]);
 }
 bool audio_quiet(void) { return atomic_load(&quiet_blocks) > FS / FRAMES / 2; }
+int audio_level(void) { int v = atomic_load(&level) >> 7; return v > 255 ? 255 : v; }
 int audio_load(int *worst) { *worst = atomic_load(&load_worst); return atomic_load(&load_mean); }
 
 static void audio_loop(void *unused)
@@ -103,6 +104,7 @@ static void audio_loop(void *unused)
             int32_t a = mix[2 * i] < 0 ? -mix[2 * i] : mix[2 * i];
             if (a > peak) peak = a;
         }
+        atomic_store(&level, peak);
         if (peak < 16) atomic_fetch_add(&quiet_blocks, 1); else atomic_store(&quiet_blocks, 0);
         size_t done;
         ESP_ERROR_CHECK(i2s_channel_write(tx, pcm, sizeof pcm, &done, portMAX_DELAY));
