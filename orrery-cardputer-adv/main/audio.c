@@ -77,13 +77,26 @@ static atomic_int load_mean, load_worst, level;
 
 void audio_set_volume(int v)
 {
-    static const uint16_t G[VOLUME_MAX + 1] = {   /* 4096 x 10^(-1.5 (20 - v) / 20); 0 is silence */
-        0, 154, 183, 217, 258, 307, 365, 434, 516, 613, 728, 866, 1029, 1223, 1453, 1727, 2053, 2440, 2900, 3446, 4096};
+    /* 4096 x 10^((12 - 1.5 (20 - v)) / 20), 0 dB at 12; 0 is silence. Up to +12 dB: one voice peaks at -13 dBFS, too
+     * little for the small speaker, and soft() takes what the whole band has too much */
+    static const uint16_t G[VOLUME_MAX + 1] = {
+        0, 613, 728, 866, 1029, 1223, 1453, 1727, 2053, 2440, 2900, 3446, 4096, 4868, 5786, 6876, 8173, 9713, 11544, 13720, 16306};
     atomic_store(&gain, G[v < 0 ? 0 : v > VOLUME_MAX ? VOLUME_MAX : v]);
 }
 bool audio_quiet(void) { return atomic_load(&quiet_blocks) > FS / FRAMES / 2; }
 int audio_level(void) { int v = atomic_load(&level) >> 7; return v > 255 ? 255 : v; }
 int audio_load(int *worst) { *worst = atomic_load(&load_worst); return atomic_load(&load_mean); }
+
+/* straight to KNEE, then bent towards full scale, which it never passes */
+#define KNEE 22000
+static inline int16_t soft(int32_t v)
+{
+    const int32_t room = 32767 - KNEE;
+    int32_t a = v < 0 ? -v : v;
+    if (a <= KNEE) return (int16_t)v;
+    a = KNEE + (int32_t)((int64_t)room * (a - KNEE) / (a - KNEE + room));
+    return (int16_t)(v < 0 ? -a : a);
+}
 
 static void audio_loop(void *unused)
 {
@@ -99,8 +112,7 @@ static void audio_loop(void *unused)
         int32_t g = atomic_load(&gain), peak = 0;
         for (int i = 0; i < FRAMES; i++) {
             int32_t v = (int32_t)(((int64_t)mix[2 * i] + mix[2 * i + 1]) / 2 * g >> 12);
-            v = v > 32767 ? 32767 : v < -32768 ? -32768 : v;
-            pcm[2 * i] = pcm[2 * i + 1] = (int16_t)v;
+            pcm[2 * i] = pcm[2 * i + 1] = soft(v);
             int32_t a = mix[2 * i] < 0 ? -mix[2 * i] : mix[2 * i];
             if (a > peak) peak = a;
         }
