@@ -33,7 +33,7 @@ int keymap_decode(uint8_t event, int *row, int *col, int *down)
 void keymap_help(void)
 {
     static const char *const LINE[] = {
-        "KEYS          G0: BACK TO ORRERY",
+        "KEYS          G0: THE PLANETS",
         "",
         "1/Q KNOB1    2/W KNOB2    3/E KNOB3",
         "4/R KNOB4    5/T SELECT   6/Y ALGO",

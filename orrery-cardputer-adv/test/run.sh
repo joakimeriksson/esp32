@@ -7,12 +7,12 @@ mkdir -p test/out/o
 flags="-O1 -g -std=gnu11 -fwrapv -fno-strict-aliasing -include components/orrery/orrery_port.h -Icomponents/orrery -Iorrery -Iorrery/dock -Iorrery/engines -w"
 pids=()
 for f in components/orrery/orrery_module.c orrery/module/{band,seq}.c orrery/{core,effects,instruments}/*.c \
-         orrery/engines/{ens,arp,em,mp}_engine.c main/gfx.c main/keymap.c test/pages.c; do
+         orrery/engines/{ens,arp,em,mp}_engine.c main/gfx.c main/keymap.c main/saver.c test/pages.c; do
     case $f in orrery/engines/hb_echo.c) continue ;; esac
     cc $flags -c "$f" -o "test/out/o/$(echo "$f" | tr / _).o" & pids+=($!)
 done
 for p in "${pids[@]}"; do wait "$p"; done
-cc test/out/o/*.o -o test/out/pages
+cc test/out/o/*.o -lm -o test/out/pages
 ./test/out/pages
 python3 - <<'P'
 import glob, struct, zlib

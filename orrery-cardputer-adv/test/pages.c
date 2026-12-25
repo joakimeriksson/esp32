@@ -8,6 +8,7 @@
 #include "hb_module.h"
 #include "../main/gfx.h"
 #include "../main/keymap.h"
+#include "../main/saver.h"
 
 extern const hb_module_t orrery_module;
 static uint64_t frames;
@@ -122,5 +123,10 @@ int main(void)
     tap("ctrl"); shot("15-backing-chords"); tap("ctrl"); shot("16-backing-bass"); tap("ctrl"); shot("17-backing-sections");
     tap("`"); assert(bank_n[1] > 0 && bank_n[2] > 0 && rec_n == 240); printf("SAVE keeps the record and both banks\n");
     keymap_help(); shot("18-help");
+    for (uint32_t t = 0; t < 120000u; t += 250u) while (!saver_step(t, (int)(t / 250u % 256u))) { }
+    while (!saver_step(23000, 255)) { } shot("19-planets");
+    for (int i = 0; i < 60; i++) while (!saver_step(61000, 0)) { }
+    shot("20-planets-quiet");
+    orrery_module.draw(1); shot("21-page-again");
     return 0;
 }
