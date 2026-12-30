@@ -8,7 +8,8 @@ The module is orrery-fm1's own, but for one faster line in two engines (`orrery.
 commit). What is written here is a host for fm1-dock's module interface (`hb_module.h`) in the dock's place.
 [ORRERY's manual](https://github.com/joakimeriksson/orrery-fm1/blob/main/MANUAL.md) holds, with the keys below.
 
-**Not yet run on a real Cardputer ADV.** It runs in esp32sim (below); the pins and the codec's and the panel's settings
+**Not yet run on a real Cardputer ADV.** To check there: the sound, the screen's colours and position, every key, SAVE over
+a power cycle, and the CPU load on the G0 page. It runs in esp32sim (below); the pins and the codec's and the panel's settings
 are those of M5Unified and M5GFX.
 
 ## The keys
@@ -36,6 +37,14 @@ ESP-IDF v5.5.4, no other components:
 
 or without installing it: `docker run --rm -v "$PWD":/project -w /project espressif/idf:v5.5.4 idf.py build`. If the
 board does not answer the flasher, hold G0 while it is plugged in or reset.
+
+`./install.sh` installs that build after saving the board's whole 8 MB flash to `~/cardputer-backup/`; if the backup is
+not complete it writes nothing. `./install.sh restore BACKUP.bin` puts a backup back. It needs Python 3, and fetches
+esptool into a folder of its own.
+
+**The Cardputer Mesh Kit** is a Cardputer ADV with the Cap LoRa-1262 on it, and comes with Meshtastic, which ORRERY
+replaces: use `./install.sh`. The cap can stay on. Its radio and GPS are on pins 3 to 6, 13 to 15, 39 and 40, none of them
+used here, and its I/O expander shares the I2C bus (8, 9) with the keyboard and the codec.
 
 ## How it fits
 
