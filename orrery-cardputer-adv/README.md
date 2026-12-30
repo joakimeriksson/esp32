@@ -14,7 +14,10 @@ are those of M5Unified and M5GFX.
 
 ## The keys
 
-G0, the button on the edge, shows this map and the CPU load, and hides it.
+G0, the button on the edge, shows this map and the CPU load; again, the planets; again, the page.
+
+**The planets.** After a minute without a key the screen shows a clockwork orrery (`main/saver.c`) while the band plays
+on; its sun swells with the sound. Any key brings the page back, and does what it always does.
 
 | keys | |
 | --- | --- |

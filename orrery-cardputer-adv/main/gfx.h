@@ -11,7 +11,8 @@ void gfx_fm1_text(int32_t x, int32_t y, int32_t w, uint32_t big, const char *s, 
 /* the screen's own */
 void gfx_rect(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c);
 void gfx_str(int32_t x, int32_t y, const char *s, uint16_t fg);
-/* the next run of changed rows, taken as sent: 0 none */
-int gfx_dirty(int *y0, int *y1);
+void gfx_dot(int32_t x, int32_t y, uint16_t c);
+/* the next run of changed rows, `most` at the most, taken as sent: 0 none */
+int gfx_dirty(int most, int *y0, int *y1);
 /* row y as the panel takes it: RGB565, high byte first */
 void gfx_row(int y, uint8_t out[LCD_W * 2]);

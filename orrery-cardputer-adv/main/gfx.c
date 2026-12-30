@@ -62,6 +62,12 @@ static void glyphs(int32_t x, int32_t y, int32_t x_end, const char *s, uint16_t 
 }
 void gfx_str(int32_t x, int32_t y, const char *s, uint16_t fg) { glyphs(x, y, LCD_W, s, fg); }
 
+void gfx_dot(int32_t x, int32_t y, uint16_t c)
+{
+    if (x < 0 || y < 0 || x >= LCD_W || y >= LCD_H) return;
+    fb[y][x] = index_of(c); changed[y] = 1;
+}
+
 static int32_t sy(int32_t y) { return y * LCD_H / 240; }
 
 void gfx_fm1_fill(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)
@@ -79,12 +85,12 @@ void gfx_fm1_text(int32_t x, int32_t y, int32_t w, uint32_t big, const char *s, 
     glyphs(center && tw < w ? x + (w - tw) / 2 : x, y0, x + w, s, fg);
 }
 
-int gfx_dirty(int *y0, int *y1)
+int gfx_dirty(int most, int *y0, int *y1)
 {
     int a = 0, b;
     while (a < LCD_H && !changed[a]) a++;
     if (a == LCD_H) return 0;
-    for (b = a; b < LCD_H && changed[b]; b++) changed[b] = 0;
+    for (b = a; b < LCD_H && b - a < most && changed[b]; b++) changed[b] = 0;
     *y0 = a; *y1 = b;
     return 1;
 }

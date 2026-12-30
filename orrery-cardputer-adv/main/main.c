@@ -16,6 +16,7 @@
 #include "kbd.h"
 #include "keymap.h"
 #include "lcd.h"
+#include "saver.h"
 #include "store.h"
 
 static const char *TAG = "orrery";
@@ -23,15 +24,18 @@ extern const hb_module_t orrery_module;
 static const hb_module_t *const M = &orrery_module;
 
 /* ---- what the module asks of its host */
-static bool hidden;                             /* the key map is up: the module runs on, its drawing does not show */
+static enum { PAGE, MAP, PLANETS } shows;       /* but for PAGE the module runs on and its drawing does not show */
+static uint32_t touched;                        /* when a key or G0 was last pressed */
+#define PLANETS_AFTER 60000u                    /* ms without one */
+#define PLANETS_EVERY 50u                       /* ms a frame */
 static uint32_t h_ms(void) { return (uint32_t)(esp_timer_get_time() / 1000); }
 static uint32_t h_ticks(void) { return esp_cpu_get_cycle_count(); }   /* (each core's own: the module only takes differences on one) */
 static void h_log(const char *s) { ESP_LOGI(TAG, "%s", s); }
 static void h_log_u32(const char *s, uint32_t v) { ESP_LOGI(TAG, "%s %08lx", s, (unsigned long)v); }
-static void h_fill(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c) { if (!hidden) gfx_fm1_fill(x, y, w, h, c); }
+static void h_fill(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c) { if (shows == PAGE) gfx_fm1_fill(x, y, w, h, c); }
 static void h_text(int32_t x, int32_t y, int32_t w, uint32_t big, const char *s, uint16_t fg, uint32_t center)
 {
-    if (!hidden) gfx_fm1_text(x, y, w, big, s, fg, center);
+    if (shows == PAGE) gfx_fm1_text(x, y, w, big, s, fg, center);
 }
 static void h_led(uint32_t id, uint32_t on) { }   /* the Cardputer's keys have no lights */
 static void h_key_base(uint32_t n) { }
@@ -113,32 +117,48 @@ static void draw_load(void)
 
 static void ui_loop(void *unused)
 {
-    uint32_t second = 0;
+    uint32_t second = 0, frame = 0;
+    bool sending = false;                       /* a frame of the planets is drawn, and on its way to the panel */
+    touched = h_ms();
     M->draw(1);
     lcd_flush();
     lcd_backlight();
     for (;;) {
         int row, col, down;
-        while (kbd_event(&row, &col, &down)) key(row, col, down);
-        repeat();
         bool full = false;
-        if (g0_pressed()) {
-            hidden = !hidden;
-            if (hidden) keymap_help(); else full = true;
+        while (kbd_event(&row, &col, &down)) {   /* a key brings the page back, and does what it does */
+            touched = h_ms();
+            if (shows == PLANETS && down) { shows = PAGE; full = true; }
+            key(row, col, down);
         }
-        if (volume_shown && (int32_t)(h_ms() - volume_shown) >= 0) { volume_shown = 0; full = true; if (hidden) keymap_help(); }
-        M->draw(full && !hidden);
-        if (volume_shown) draw_volume();
+        repeat();
+        if (turning.a.kind != K_NONE) touched = h_ms();
+        if (g0_pressed()) {                     /* the page, the key map, the planets, the page */
+            touched = h_ms();
+            shows = shows == PAGE ? MAP : shows == MAP ? PLANETS : PAGE;
+            if (shows == MAP) keymap_help(); else full = shows == PAGE;
+            saver_restart();
+        }
+        if (shows == PAGE && h_ms() - touched >= PLANETS_AFTER) { shows = PLANETS; saver_restart(); }
+        if (volume_shown && (int32_t)(h_ms() - volume_shown) >= 0) { volume_shown = 0; full = true; if (shows == MAP) keymap_help(); }
+        M->draw(full && shows == PAGE);
+        if (volume_shown && shows != PLANETS) draw_volume();
         if (h_ms() - second >= 1000u) {
             second = h_ms();
-            if (hidden && !volume_shown) draw_load();
+            if (shows == MAP && !volume_shown) draw_load();
             if (second / 1000u % 5u == 0u) {
                 int worst, mean = audio_load(&worst);
                 ESP_LOGI(TAG, "render %d%% of a block, worst %d%%; %u bytes free", mean, worst,
                          (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
             }
         }
-        lcd_flush();
+        if (shows != PLANETS) lcd_flush();
+        else if (sending) sending = lcd_flush_some();
+        else if (h_ms() - frame >= PLANETS_EVERY && saver_step(h_ms(), audio_level())) {   /* (draw() has the band's work to do) */
+            frame = h_ms();
+            sending = true;
+            if (volume_shown) draw_volume();
+        }
         if (audio_quiet()) store_flush();
         vTaskDelay(pdMS_TO_TICKS(2));
     }

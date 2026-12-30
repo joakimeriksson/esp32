@@ -12,4 +12,5 @@ int job_wait(void);
 void audio_start(i2c_master_bus_handle_t bus, const hb_module_t *m);
 void audio_set_volume(int v);                   /* 0 .. VOLUME_MAX, 1.5 dB a step */
 bool audio_quiet(void);                         /* nothing has sounded for half a second */
+int audio_level(void);                          /* the last block's peak, 0 .. 255, whatever the volume is */
 int audio_load(int *worst);                     /* render's share of a block's time in percent, the last second: mean, worst */

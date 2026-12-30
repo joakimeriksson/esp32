@@ -58,16 +58,18 @@ void lcd_init(void)
 }
 void lcd_backlight(void) { gpio_set_level(PIN_LCD_BL, 1); }
 
-void lcd_flush(void)
+static int flush(int most)
 {
     int y0, y1;
-    while (gfx_dirty(&y0, &y1)) {
-        window(X0, X0 + LCD_W - 1, Y0 + y0, Y0 + y1 - 1);
-        cmd(0x2c, 0, 0);
-        while (y0 < y1) {
-            int n = 0;
-            for (; n < STRIP && y0 < y1; n++, y0++) gfx_row(y0, strip + n * LCD_W * 2);
-            send(1, strip, (size_t)n * LCD_W * 2);
-        }
+    if (!gfx_dirty(most, &y0, &y1)) return 0;
+    window(X0, X0 + LCD_W - 1, Y0 + y0, Y0 + y1 - 1);
+    cmd(0x2c, 0, 0);
+    while (y0 < y1) {
+        int n = 0;
+        for (; n < STRIP && y0 < y1; n++, y0++) gfx_row(y0, strip + n * LCD_W * 2);
+        send(1, strip, (size_t)n * LCD_W * 2);
     }
+    return 1;
 }
+void lcd_flush(void) { while (flush(LCD_H)) { } }
+int lcd_flush_some(void) { return flush(2 * STRIP); }
